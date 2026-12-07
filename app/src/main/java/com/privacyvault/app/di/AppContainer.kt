@@ -1,0 +1,25 @@
+package com.privacyvault.app.di
+
+import android.content.Context
+import androidx.room.Room
+import com.privacyvault.app.data.crypto.CryptoManager
+import com.privacyvault.app.data.crypto.SecurePrefs
+import com.privacyvault.app.data.db.VaultDatabase
+import com.privacyvault.app.data.repo.VaultRepository
+import com.privacyvault.app.security.IntruderCapture
+import com.privacyvault.app.security.SessionManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/** Tiny hand-written dependency container (keeps the build simple: no Hilt/Dagger annotation processing). */
+class AppContainer(val context: Context) {
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val prefs = SecurePrefs(context)
+    val crypto = CryptoManager(context)
+    val db: VaultDatabase = Room.databaseBuilder(context, VaultDatabase::class.java, "vault.db").build()
+    val repo = VaultRepository(context, db, crypto)
+    val session = SessionManager(crypto).also { it.onLock = { repo.clearCaches() } }
+    val intruder = IntruderCapture(this)
+    val factory = VMFactory(this)
+}
