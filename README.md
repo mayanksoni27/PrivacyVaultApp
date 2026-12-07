@@ -1,3 +1,7 @@
+## 📥 Download
+[**Download Privacy Vault (APK)**](https://github.com/mayanksoni27/privacy-vault/releases/latest)
+
+**Install kaise karein:** APK download karo, phone mein "Install unknown apps" allow karo, phir install karo.
 # Privacy Vault (Android, Kotlin + Jetpack Compose)
 
 Encrypted vault for photos, videos, documents, contacts and notes.
