@@ -60,6 +60,43 @@ class SecurePrefs(context: Context) {
         _themeMode.value = mode
     }
 
+    // ---- app icon mode: 0 = normal, 1 = calculator, 2 = hidden (open with dialer code) ----
+    private val _iconMode = MutableStateFlow(prefs.getInt(K_ICON, if (prefs.getBoolean(K_DISGUISE, false)) 1 else 0))
+    val iconMode: StateFlow<Int> = _iconMode.asStateFlow()
+    fun setIconMode(m: Int) {
+        prefs.edit().putInt(K_ICON, m).apply()
+        _iconMode.value = m
+        setDisguise(m == 1)
+    }
+
+    // ---- view modes (grid / list) ----
+    private fun intFlow(key: String, def: Int) = MutableStateFlow(prefs.getInt(key, def))
+    private fun putInt(flow: MutableStateFlow<Int>, key: String, v: Int) {
+        prefs.edit().putInt(key, v).apply()
+        flow.value = v
+    }
+
+    private val _mediaView = intFlow("view_media", 1)
+    val mediaView: StateFlow<Int> = _mediaView.asStateFlow()
+    fun setMediaView(v: Int) = putInt(_mediaView, "view_media", v)
+
+    private val _docsView = intFlow("view_docs", 1)
+    val docsView: StateFlow<Int> = _docsView.asStateFlow()
+    fun setDocsView(v: Int) = putInt(_docsView, "view_docs", v)
+
+    private val _notesView = intFlow("view_notes", 0)
+    val notesView: StateFlow<Int> = _notesView.asStateFlow()
+    fun setNotesView(v: Int) = putInt(_notesView, "view_notes", v)
+
+    private val _contactsView = intFlow("view_contacts", 1)
+    val contactsView: StateFlow<Int> = _contactsView.asStateFlow()
+    fun setContactsView(v: Int) = putInt(_contactsView, "view_contacts", v)
+
+    /** Seconds the vault stays open after the app is minimized (0 = lock immediately). */
+    private val _lockDelay = intFlow("lock_delay", 0)
+    val lockDelay: StateFlow<Int> = _lockDelay.asStateFlow()
+    fun setLockDelay(v: Int) = putInt(_lockDelay, "lock_delay", v)
+
     // ---- PINs ----
     fun setPin(pin: String) = storeSecret("pin", pin)
     fun verifyPin(pin: String): Boolean = checkSecret("pin", pin)
@@ -122,5 +159,6 @@ class SecurePrefs(context: Context) {
         private const val K_INTRUDER = "intruder"
         private const val K_SHAKE = "shake"
         private const val K_THEME = "theme"
+        private const val K_ICON = "icon_mode"
     }
 }

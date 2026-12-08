@@ -19,7 +19,11 @@ import kotlinx.coroutines.launch
 class ContactsViewModel(private val c: AppContainer) : ViewModel() {
 
     val query = MutableStateFlow("")
+    val onlyFavorites = MutableStateFlow(false)
     val message = MutableStateFlow<String?>(null)
+
+    /** 0 = grid cards, 1 = list */
+    val viewMode: StateFlow<Int> = c.prefs.contactsView
 
     /** Lookup URI of a phonebook contact that was just imported; the UI asks whether to remove the original. */
     val pendingPhonebookDelete = MutableStateFlow<Uri?>(null)
@@ -27,16 +31,25 @@ class ContactsViewModel(private val c: AppContainer) : ViewModel() {
     val contacts: StateFlow<List<PrivateContact>> = c.session.decoy
         .flatMapLatest { d -> c.repo.contacts(if (d) 1 else 0) }
         .combine(query) { list, q ->
-            val l = if (q.isBlank()) list else list.filter {
-                it.name.contains(q.trim(), true) || it.phone.contains(q.trim())
+            if (q.isBlank()) list else list.filter {
+                it.name.contains(q.trim(), true) || it.phone.contains(q.trim()) || it.email.contains(q.trim(), true)
             }
-            l.sortedBy { it.name.lowercase() }
         }
+        .combine(onlyFavorites) { list, f -> if (f) list.filter { it.favorite } else list }
+        .combine(MutableStateFlow(Unit)) { list, _ -> list.sortedBy { it.name.lowercase() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun save(id: Long, name: String, phone: String) {
+    fun cycleView() {
+        c.prefs.setContactsView(if (c.prefs.contactsView.value == 0) 1 else 0)
+    }
+
+    fun save(id: Long, name: String, phone: String, email: String) {
         if (name.isBlank() || phone.isBlank()) return
-        c.appScope.launch { c.repo.saveContact(id, c.session.space(), name.trim(), phone.trim()) }
+        c.appScope.launch { c.repo.saveContact(id, c.session.space(), name.trim(), phone.trim(), email.trim()) }
+    }
+
+    fun toggleFavorite(contact: PrivateContact) {
+        c.appScope.launch { c.repo.setContactFavorite(contact.id, !contact.favorite) }
     }
 
     fun trash(id: Long) {
@@ -78,7 +91,14 @@ class ContactsViewModel(private val c: AppContainer) : ViewModel() {
                     message.value = "That contact has no phone number"
                     return@launch
                 }
-                c.repo.saveContact(0L, c.session.space(), name, phone)
+                var email = ""
+                r.query(
+                    ContactsContract.CommonDataKinds.Email.CONTENT_URI,
+                    arrayOf(ContactsContract.CommonDataKinds.Email.ADDRESS),
+                    "${ContactsContract.CommonDataKinds.Email.CONTACT_ID}=?",
+                    arrayOf(cid), null
+                )?.use { if (it.moveToFirst()) email = it.getString(0) ?: "" }
+                c.repo.saveContact(0L, c.session.space(), name, phone, email)
                 message.value = "Imported $name"
                 pendingPhonebookDelete.value = uri
             } catch (e: Exception) {

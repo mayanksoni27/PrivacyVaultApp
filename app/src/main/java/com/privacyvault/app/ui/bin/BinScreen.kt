@@ -46,7 +46,10 @@ fun BinScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             VaultTopBar("Bin", onBack, actions = {
-                if (entries.isNotEmpty()) TextButton(onClick = { confirmEmpty = true }) { Text("Empty") }
+                if (entries.isNotEmpty()) {
+                    TextButton(onClick = { vm.restoreAll() }) { Text("Restore all") }
+                    TextButton(onClick = { confirmEmpty = true }) { Text("Empty") }
+                }
             })
         }
     ) { pad ->

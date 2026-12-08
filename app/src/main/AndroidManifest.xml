@@ -30,6 +30,18 @@
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Dial *#*#7777#*#* to open the vault when the icon is hidden -->
+        <receiver
+            android:name=".SecretCodeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SECRET_CODE" />
+                <data
+                    android:host="7777"
+                    android:scheme="android_secret_code" />
+            </intent-filter>
+        </receiver>
+
         <!-- Default launcher entry -->
         <activity-alias
             android:name=".VaultAlias"

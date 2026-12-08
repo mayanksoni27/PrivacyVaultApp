@@ -1,21 +1,26 @@
 package com.privacyvault.app.ui.dashboard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Image
@@ -24,6 +29,7 @@ import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.StickyNote2
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -35,14 +41,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.privacyvault.app.ui.components.VaultThumb
 import com.privacyvault.app.ui.components.VaultTopBar
 import com.privacyvault.app.ui.navigation.Routes
 import com.privacyvault.app.ui.util.appViewModel
+import com.privacyvault.app.ui.util.formatSize
 import com.privacyvault.app.ui.util.vaultApp
 
 @Composable
@@ -70,26 +79,57 @@ fun DashboardScreen(onNavigate: (String) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // summary
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = scheme.primaryContainer),
+                    shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Shield, null, Modifier.size(40.dp), tint = scheme.onPrimaryContainer)
+                        Icon(Icons.Filled.Shield, null, Modifier.size(44.dp), tint = scheme.onPrimaryContainer)
                         Spacer(Modifier.size(16.dp))
                         Column {
-                            Text("Everything is encrypted", style = MaterialTheme.typography.titleMedium, color = scheme.onPrimaryContainer)
                             val total = s.media + s.docs + s.contacts + s.notes
+                            Text("Your vault is locked down", style = MaterialTheme.typography.titleMedium, color = scheme.onPrimaryContainer)
                             Text(
-                                "$total protected item${if (total == 1) "" else "s"}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = scheme.onPrimaryContainer
+                                "$total protected item${if (total == 1) "" else "s"} · ${formatSize(s.bytes)} encrypted",
+                                style = MaterialTheme.typography.bodyMedium, color = scheme.onPrimaryContainer
                             )
                         }
                     }
                 }
             }
+
+            // quick actions
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { QuickChip("Add photos", Icons.Filled.Add) { onNavigate(Routes.PHOTOS) } }
+                    item { QuickChip("Add files", Icons.Filled.Add) { onNavigate(Routes.DOCS) } }
+                    item { QuickChip("New note", Icons.Filled.Add) { onNavigate("note/0") } }
+                    item { QuickChip("New contact", Icons.Filled.Add) { onNavigate(Routes.CONTACTS) } }
+                }
+            }
+
+            // recent media
+            if (s.recent.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column {
+                        Text("Recent", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(s.recent, key = { it.id }) { item ->
+                                VaultThumb(
+                                    item.id, item.isVideo, item.hasThumb,
+                                    Modifier.size(84.dp).clip(RoundedCornerShape(14.dp))
+                                        .clickable { onNavigate(if (item.isVideo) "video/${item.id}" else "image/${item.id}") }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             item { CategoryCard("Photos & Videos", s.media, Icons.Filled.Image, scheme.primaryContainer, scheme.onPrimaryContainer) { onNavigate(Routes.PHOTOS) } }
             item { CategoryCard("Documents", s.docs, Icons.Filled.Description, scheme.secondaryContainer, scheme.onSecondaryContainer) { onNavigate(Routes.DOCS) } }
             item { CategoryCard("Contacts", s.contacts, Icons.Filled.People, scheme.tertiaryContainer, scheme.onTertiaryContainer) { onNavigate(Routes.CONTACTS) } }
@@ -107,8 +147,7 @@ fun DashboardScreen(onNavigate: (String) -> Unit) {
                             Text("Bin", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
                             Text(
                                 if (s.bin == 0) "Empty · items are deleted after 30 days" else "${s.bin} item(s) · auto-deleted after 30 days",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant
+                                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant
                             )
                         }
                     }
@@ -116,6 +155,11 @@ fun DashboardScreen(onNavigate: (String) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun QuickChip(label: String, icon: ImageVector, onClick: () -> Unit) {
+    AssistChip(onClick = onClick, label = { Text(label) }, leadingIcon = { Icon(icon, null, Modifier.size(18.dp)) })
 }
 
 @Composable
@@ -130,6 +174,7 @@ private fun CategoryCard(
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = container),
+        shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(16.dp)) {

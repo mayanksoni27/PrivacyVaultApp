@@ -22,6 +22,9 @@ class SessionManager(private val crypto: CryptoManager) {
     var failedAttempts = 0
     var onLock: (() -> Unit)? = null
 
+    /** Seconds to wait after the app is minimized before locking (0 = immediately). */
+    var delayProvider: () -> Int = { 0 }
+
     private val handler = Handler(Looper.getMainLooper())
     private var guardArmed = false
     private val disarm = Runnable { guardArmed = false }
@@ -55,12 +58,14 @@ class SessionManager(private val crypto: CryptoManager) {
 
     fun onActivityPause(changingConfig: Boolean) {
         if (changingConfig) return
+        handler.removeCallbacks(delayedLock)
         if (guardArmed) {
             guardArmed = false
             handler.removeCallbacks(disarm)
             handler.postDelayed(delayedLock, 120_000)
         } else {
-            lock()
+            val d = delayProvider()
+            if (d <= 0) lock() else handler.postDelayed(delayedLock, d * 1000L)
         }
     }
 

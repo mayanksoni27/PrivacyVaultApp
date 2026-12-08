@@ -1,5 +1,6 @@
 package com.privacyvault.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -8,6 +9,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** space: 0 = real vault, 1 = decoy vault. Sensitive text columns hold AES-GCM ciphertext. deletedAt: 0 = active, >0 = in Bin. */
@@ -23,7 +26,8 @@ data class VaultFileEntity(
     val isVideo: Boolean,
     val hasThumb: Boolean,
     val addedAt: Long,
-    val deletedAt: Long = 0L
+    val deletedAt: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false
 )
 
 @Entity(tableName = "notes")
@@ -35,7 +39,8 @@ data class NoteEntity(
     val color: Int,
     val createdAt: Long,
     val updatedAt: Long,
-    val deletedAt: Long = 0L
+    val deletedAt: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false
 )
 
 @Entity(tableName = "contacts")
@@ -45,7 +50,9 @@ data class ContactEntity(
     val nameEnc: String,
     val phoneEnc: String,
     val createdAt: Long,
-    val deletedAt: Long = 0L
+    val deletedAt: Long = 0L,
+    @ColumnInfo(defaultValue = "''") val emailEnc: String = "",
+    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false
 )
 
 @Entity(tableName = "intruder_logs")
@@ -68,6 +75,9 @@ interface FileDao {
     @Query("SELECT COUNT(*) FROM vault_files WHERE space = :space AND deletedAt > 0")
     fun trashCount(space: Int): Flow<Int>
 
+    @Query("SELECT COALESCE(SUM(size), 0) FROM vault_files WHERE space = :space AND deletedAt = 0")
+    fun totalSize(space: Int): Flow<Long>
+
     @Query("SELECT * FROM vault_files WHERE id = :id")
     suspend fun get(id: String): VaultFileEntity?
 
@@ -76,6 +86,12 @@ interface FileDao {
 
     @Query("UPDATE vault_files SET deletedAt = :t WHERE id = :id")
     suspend fun setDeleted(id: String, t: Long)
+
+    @Query("UPDATE vault_files SET favorite = :f WHERE id = :id")
+    suspend fun setFavorite(id: String, f: Boolean)
+
+    @Query("UPDATE vault_files SET nameEnc = :n WHERE id = :id")
+    suspend fun rename(id: String, n: String)
 
     @Query("DELETE FROM vault_files WHERE id = :id")
     suspend fun delete(id: String)
@@ -104,8 +120,8 @@ interface NoteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(e: NoteEntity): Long
 
-    @Query("UPDATE notes SET titleEnc = :t, bodyEnc = :b, color = :c, updatedAt = :u WHERE id = :id")
-    suspend fun update(id: Long, t: String, b: String, c: Int, u: Long)
+    @Query("UPDATE notes SET titleEnc = :t, bodyEnc = :b, color = :c, pinned = :p, updatedAt = :u WHERE id = :id")
+    suspend fun update(id: Long, t: String, b: String, c: Int, p: Boolean, u: Long)
 
     @Query("UPDATE notes SET deletedAt = :t WHERE id = :id")
     suspend fun setDeleted(id: Long, t: Long)
@@ -134,8 +150,11 @@ interface ContactDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(e: ContactEntity): Long
 
-    @Query("UPDATE contacts SET nameEnc = :n, phoneEnc = :p WHERE id = :id")
-    suspend fun update(id: Long, n: String, p: String)
+    @Query("UPDATE contacts SET nameEnc = :n, phoneEnc = :p, emailEnc = :e WHERE id = :id")
+    suspend fun update(id: Long, n: String, p: String, e: String)
+
+    @Query("UPDATE contacts SET favorite = :f WHERE id = :id")
+    suspend fun setFavorite(id: Long, f: Boolean)
 
     @Query("UPDATE contacts SET deletedAt = :t WHERE id = :id")
     suspend fun setDeleted(id: Long, t: Long)
@@ -159,9 +178,18 @@ interface IntruderDao {
     suspend fun delete(id: String)
 }
 
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE vault_files ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE contacts ADD COLUMN emailEnc TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE contacts ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 @Database(
     entities = [VaultFileEntity::class, NoteEntity::class, ContactEntity::class, IntruderEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class VaultDatabase : RoomDatabase() {

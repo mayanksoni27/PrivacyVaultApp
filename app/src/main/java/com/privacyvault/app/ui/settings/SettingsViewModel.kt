@@ -32,21 +32,35 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
 
     fun removeDecoy() = c.prefs.clearDecoy()
 
-    fun setDisguise(on: Boolean) {
+    /** 0 = normal icon, 1 = calculator, 2 = hidden (open via dialer code). */
+    fun setIconMode(mode: Int) {
         val pm = c.context.packageManager
         val pkg = c.context.packageName
         val enable = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         val disable = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        // Enable the new launcher entry first so the app is never without one.
-        if (on) {
-            pm.setComponentEnabledSetting(ComponentName(pkg, "$pkg.CalculatorAlias"), enable, PackageManager.DONT_KILL_APP)
-            pm.setComponentEnabledSetting(ComponentName(pkg, "$pkg.VaultAlias"), disable, PackageManager.DONT_KILL_APP)
-        } else {
-            pm.setComponentEnabledSetting(ComponentName(pkg, "$pkg.VaultAlias"), enable, PackageManager.DONT_KILL_APP)
-            pm.setComponentEnabledSetting(ComponentName(pkg, "$pkg.CalculatorAlias"), disable, PackageManager.DONT_KILL_APP)
+        val vault = ComponentName(pkg, "$pkg.VaultAlias")
+        val calc = ComponentName(pkg, "$pkg.CalculatorAlias")
+        // Enable the new entry first so the app is never left without one (except in hidden mode).
+        when (mode) {
+            1 -> {
+                pm.setComponentEnabledSetting(calc, enable, PackageManager.DONT_KILL_APP)
+                pm.setComponentEnabledSetting(vault, disable, PackageManager.DONT_KILL_APP)
+            }
+            2 -> {
+                pm.setComponentEnabledSetting(vault, disable, PackageManager.DONT_KILL_APP)
+                pm.setComponentEnabledSetting(calc, disable, PackageManager.DONT_KILL_APP)
+            }
+            else -> {
+                pm.setComponentEnabledSetting(vault, enable, PackageManager.DONT_KILL_APP)
+                pm.setComponentEnabledSetting(calc, disable, PackageManager.DONT_KILL_APP)
+            }
         }
-        c.prefs.setDisguise(on)
+        c.prefs.setIconMode(mode)
     }
+
+    fun setLockDelay(seconds: Int) = c.prefs.setLockDelay(seconds)
+
+    fun setTheme(mode: Int) = c.prefs.setThemeMode(mode)
 }
 
 class IntruderViewModel(private val c: AppContainer) : ViewModel() {

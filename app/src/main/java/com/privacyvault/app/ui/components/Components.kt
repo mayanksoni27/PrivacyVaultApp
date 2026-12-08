@@ -35,6 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -149,12 +150,19 @@ fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifie
     )
 }
 
-/** Shows a one-off message from a ViewModel in the snackbar, then clears it. */
+/** Shows a one-off message from a ViewModel in the snackbar (optionally with an Undo button), then clears it. */
 @Composable
-fun MessageEffect(message: String?, host: SnackbarHostState, onShown: () -> Unit) {
+fun MessageEffect(
+    message: String?,
+    host: SnackbarHostState,
+    undoLabel: String? = null,
+    onUndo: () -> Unit = {},
+    onShown: () -> Unit
+) {
     LaunchedEffect(message) {
         if (message != null) {
-            host.showSnackbar(message)
+            val result = host.showSnackbar(message, actionLabel = undoLabel)
+            if (result == SnackbarResult.ActionPerformed) onUndo()
             onShown()
         }
     }

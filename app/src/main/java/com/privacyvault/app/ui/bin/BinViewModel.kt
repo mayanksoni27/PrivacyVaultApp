@@ -22,6 +22,10 @@ class BinViewModel(private val c: AppContainer) : ViewModel() {
         c.appScope.launch { c.repo.restore(e) }
     }
 
+    fun restoreAll() {
+        c.appScope.launch { c.repo.restoreAll(c.session.space()) }
+    }
+
     fun deleteForever(e: BinEntry) {
         c.appScope.launch { c.repo.deleteForever(e) }
     }

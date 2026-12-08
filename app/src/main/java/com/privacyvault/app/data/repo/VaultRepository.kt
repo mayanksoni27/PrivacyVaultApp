@@ -60,7 +60,7 @@ class VaultRepository(
 
     private fun VaultFileEntity.toItem() = VaultItem(
         id = id, name = crypto.decryptText(nameEnc), mime = mime, size = size,
-        isVideo = isVideo, hasThumb = hasThumb, addedAt = addedAt, category = category
+        isVideo = isVideo, hasThumb = hasThumb, addedAt = addedAt, category = category, favorite = favorite
     )
 
     suspend fun importUri(uri: Uri, space: Int, category: Int): Boolean = withContext(Dispatchers.IO) {
@@ -205,20 +205,25 @@ class VaultRepository(
 
     private fun NoteEntity.toNote() = Note(
         id = id, title = crypto.decryptText(titleEnc), body = crypto.decryptText(bodyEnc),
-        color = color, updatedAt = updatedAt
+        color = color, createdAt = createdAt, updatedAt = updatedAt, pinned = pinned
     )
 
     suspend fun getNote(id: Long): Note? = withContext(Dispatchers.IO) { noteDao.get(id)?.toNote() }
 
-    suspend fun saveNote(id: Long, space: Int, title: String, body: String, color: Int) =
+    suspend fun saveNote(id: Long, space: Int, title: String, body: String, color: Int, pinned: Boolean) =
         withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
             val t = crypto.encryptText(title)
             val b = crypto.encryptText(body)
             if (id == 0L) {
-                noteDao.insert(NoteEntity(space = space, titleEnc = t, bodyEnc = b, color = color, createdAt = now, updatedAt = now))
+                noteDao.insert(
+                    NoteEntity(
+                        space = space, titleEnc = t, bodyEnc = b, color = color,
+                        createdAt = now, updatedAt = now, pinned = pinned
+                    )
+                )
             } else {
-                noteDao.update(id, t, b, color, now)
+                noteDao.update(id, t, b, color, pinned, now)
             }
             Unit
         }
@@ -230,25 +235,52 @@ class VaultRepository(
     // --------------------------------------------------------------- contacts
     fun contacts(space: Int): Flow<List<PrivateContact>> =
         contactDao.observe(space)
-            .map { list -> list.map { PrivateContact(it.id, crypto.decryptText(it.nameEnc), crypto.decryptText(it.phoneEnc)) } }
+            .map { list ->
+                list.map {
+                    PrivateContact(
+                        it.id, crypto.decryptText(it.nameEnc), crypto.decryptText(it.phoneEnc),
+                        crypto.decryptText(it.emailEnc), it.favorite
+                    )
+                }
+            }
             .flowOn(Dispatchers.Default)
 
     fun contactCount(space: Int): Flow<Int> = contactDao.count(space)
 
-    suspend fun saveContact(id: Long, space: Int, name: String, phone: String) = withContext(Dispatchers.IO) {
-        val n = crypto.encryptText(name)
-        val p = crypto.encryptText(phone)
-        if (id == 0L) {
-            contactDao.insert(ContactEntity(space = space, nameEnc = n, phoneEnc = p, createdAt = System.currentTimeMillis()))
-        } else {
-            contactDao.update(id, n, p)
+    suspend fun saveContact(id: Long, space: Int, name: String, phone: String, email: String = "") =
+        withContext(Dispatchers.IO) {
+            val n = crypto.encryptText(name)
+            val p = crypto.encryptText(phone)
+            val e = crypto.encryptText(email)
+            if (id == 0L) {
+                contactDao.insert(
+                    ContactEntity(space = space, nameEnc = n, phoneEnc = p, emailEnc = e, createdAt = System.currentTimeMillis())
+                )
+            } else {
+                contactDao.update(id, n, p, e)
+            }
+            Unit
         }
-        Unit
+
+    suspend fun setContactFavorite(id: Long, fav: Boolean) = withContext(Dispatchers.IO) {
+        contactDao.setFavorite(id, fav)
     }
 
     suspend fun trashContact(id: Long) = withContext(Dispatchers.IO) {
         contactDao.setDeleted(id, System.currentTimeMillis())
     }
+
+    suspend fun restoreFile(id: String) = withContext(Dispatchers.IO) { fileDao.setDeleted(id, 0) }
+
+    suspend fun setFileFavorite(id: String, fav: Boolean) = withContext(Dispatchers.IO) {
+        fileDao.setFavorite(id, fav)
+    }
+
+    suspend fun renameFile(id: String, name: String) = withContext(Dispatchers.IO) {
+        fileDao.rename(id, crypto.encryptText(name))
+    }
+
+    fun totalSize(space: Int): Flow<Long> = fileDao.totalSize(space)
 
     // -------------------------------------------------------------------- bin
     fun binCount(space: Int): Flow<Int> =
@@ -272,6 +304,12 @@ class VaultRepository(
             BinKind.NOTE -> noteDao.setDeleted(e.key.toLong(), 0)
             else -> contactDao.setDeleted(e.key.toLong(), 0)
         }
+    }
+
+    suspend fun restoreAll(space: Int) = withContext(Dispatchers.IO) {
+        fileDao.observeTrash(space).first().forEach { fileDao.setDeleted(it.id, 0) }
+        noteDao.observeTrash(space).first().forEach { noteDao.setDeleted(it.id, 0) }
+        contactDao.observeTrash(space).first().forEach { contactDao.setDeleted(it.id, 0) }
     }
 
     suspend fun deleteForever(e: BinEntry) = withContext(Dispatchers.IO) {
