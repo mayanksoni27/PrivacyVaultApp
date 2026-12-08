@@ -1,5 +1,5 @@
 ## 📥 Download
-[**Download Privacy Vault (APK)**](https://github.com/mayanksoni27/privacy-vault/releases/latest)
+[**Download Privacy Vault (APK)**](https://github.com/mayanksoni27/PrivacyVaultApp/releases/download/v1.1/app-debug.apk)
 
 **How to install:** Download the APK, allow "Install unknown apps" on your phone, then install it.
 
