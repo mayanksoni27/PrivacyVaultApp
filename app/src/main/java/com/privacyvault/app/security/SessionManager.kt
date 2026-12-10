@@ -20,6 +20,8 @@ class SessionManager(private val crypto: CryptoManager) {
     val decoy: StateFlow<Boolean> = _decoy.asStateFlow()
 
     var failedAttempts = 0
+    /** true while the shake-test dialog is open, so testing does not lock the vault */
+    @Volatile var shakeSuspended = false
     var onLock: (() -> Unit)? = null
 
     /** Seconds to wait after the app is minimized before locking (0 = immediately). */

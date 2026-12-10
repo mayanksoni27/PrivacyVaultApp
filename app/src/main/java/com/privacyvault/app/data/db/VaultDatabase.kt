@@ -55,6 +55,17 @@ data class ContactEntity(
     @ColumnInfo(defaultValue = "0") val favorite: Boolean = false
 )
 
+@Entity(tableName = "link_items")
+data class LinkEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val space: Int,
+    val type: Int,
+    val titleEnc: String,
+    val valueEnc: String,
+    val noteEnc: String,
+    val createdAt: Long
+)
+
 @Entity(tableName = "intruder_logs")
 data class IntruderEntity(
     @PrimaryKey val id: String,
@@ -80,6 +91,12 @@ interface FileDao {
 
     @Query("SELECT * FROM vault_files WHERE id = :id")
     suspend fun get(id: String): VaultFileEntity?
+
+    @Query("SELECT * FROM vault_files WHERE space = :space AND deletedAt = 0")
+    suspend fun getAll(space: Int): List<VaultFileEntity>
+
+    @Query("UPDATE vault_files SET size = :size, mime = :mime, hasThumb = :thumb WHERE id = :id")
+    suspend fun updateContent(id: String, size: Long, mime: String, thumb: Boolean)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(e: VaultFileEntity)
@@ -117,6 +134,9 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE id = :id")
     suspend fun get(id: Long): NoteEntity?
 
+    @Query("SELECT * FROM notes WHERE space = :space AND deletedAt = 0")
+    suspend fun getAll(space: Int): List<NoteEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(e: NoteEntity): Long
 
@@ -144,6 +164,9 @@ interface ContactDao {
     @Query("SELECT COUNT(*) FROM contacts WHERE space = :space AND deletedAt = 0")
     fun count(space: Int): Flow<Int>
 
+    @Query("SELECT * FROM contacts WHERE space = :space AND deletedAt = 0")
+    suspend fun getAll(space: Int): List<ContactEntity>
+
     @Query("SELECT COUNT(*) FROM contacts WHERE space = :space AND deletedAt > 0")
     fun trashCount(space: Int): Flow<Int>
 
@@ -167,6 +190,27 @@ interface ContactDao {
 }
 
 @Dao
+interface LinkDao {
+    @Query("SELECT * FROM link_items WHERE space = :space ORDER BY createdAt DESC")
+    fun observe(space: Int): Flow<List<LinkEntity>>
+
+    @Query("SELECT COUNT(*) FROM link_items WHERE space = :space")
+    fun count(space: Int): Flow<Int>
+
+    @Query("SELECT * FROM link_items WHERE space = :space")
+    suspend fun getAll(space: Int): List<LinkEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(e: LinkEntity): Long
+
+    @Query("UPDATE link_items SET type = :type, titleEnc = :t, valueEnc = :v, noteEnc = :n WHERE id = :id")
+    suspend fun update(id: Long, type: Int, t: String, v: String, n: String)
+
+    @Query("DELETE FROM link_items WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
 interface IntruderDao {
     @Query("SELECT * FROM intruder_logs ORDER BY takenAt DESC")
     fun observe(): Flow<List<IntruderEntity>>
@@ -187,14 +231,25 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS link_items (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "space INTEGER NOT NULL, type INTEGER NOT NULL, titleEnc TEXT NOT NULL, valueEnc TEXT NOT NULL, " +
+                "noteEnc TEXT NOT NULL, createdAt INTEGER NOT NULL)"
+        )
+    }
+}
+
 @Database(
-    entities = [VaultFileEntity::class, NoteEntity::class, ContactEntity::class, IntruderEntity::class],
-    version = 2,
+    entities = [VaultFileEntity::class, NoteEntity::class, ContactEntity::class, LinkEntity::class, IntruderEntity::class],
+    version = 3,
     exportSchema = false
 )
 abstract class VaultDatabase : RoomDatabase() {
     abstract fun fileDao(): FileDao
     abstract fun noteDao(): NoteDao
     abstract fun contactDao(): ContactDao
+    abstract fun linkDao(): LinkDao
     abstract fun intruderDao(): IntruderDao
 }

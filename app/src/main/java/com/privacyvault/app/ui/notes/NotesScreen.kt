@@ -15,7 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.StickyNote2
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.Card
@@ -126,7 +126,7 @@ fun NotesScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
                                     } else {
                                         androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                                     }
-                                    if (n.pinned) Icon(Icons.Filled.PushPin, "Pinned", tint = fg, modifier = Modifier.size(18.dp))
+                                    if (n.pinned) Icon(Icons.Filled.Bookmark, "Pinned", tint = fg, modifier = Modifier.size(18.dp))
                                 }
                                 if (n.body.isNotBlank()) {
                                     Text(n.body, style = MaterialTheme.typography.bodyMedium, color = fg, maxLines = if (mode == 0) 8 else 4, overflow = TextOverflow.Ellipsis)

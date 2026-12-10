@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.privacyvault.app.di.AppContainer
 import com.privacyvault.app.domain.IntruderLog
+import com.privacyvault.app.security.IconCatalog
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -32,30 +33,21 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
 
     fun removeDecoy() = c.prefs.clearDecoy()
 
-    /** 0 = normal icon, 1 = calculator, 2 = hidden (open via dialer code). */
+    /** Applies a launcher icon: enables its alias first, then disables the others (hidden = all disabled). */
     fun setIconMode(mode: Int) {
         val pm = c.context.packageManager
         val pkg = c.context.packageName
+        val target = IconCatalog.byMode(mode)
         val enable = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         val disable = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        val vault = ComponentName(pkg, "$pkg.VaultAlias")
-        val calc = ComponentName(pkg, "$pkg.CalculatorAlias")
-        // Enable the new entry first so the app is never left without one (except in hidden mode).
-        when (mode) {
-            1 -> {
-                pm.setComponentEnabledSetting(calc, enable, PackageManager.DONT_KILL_APP)
-                pm.setComponentEnabledSetting(vault, disable, PackageManager.DONT_KILL_APP)
-            }
-            2 -> {
-                pm.setComponentEnabledSetting(vault, disable, PackageManager.DONT_KILL_APP)
-                pm.setComponentEnabledSetting(calc, disable, PackageManager.DONT_KILL_APP)
-            }
-            else -> {
-                pm.setComponentEnabledSetting(vault, enable, PackageManager.DONT_KILL_APP)
-                pm.setComponentEnabledSetting(calc, disable, PackageManager.DONT_KILL_APP)
-            }
+        target.aliasName?.let {
+            pm.setComponentEnabledSetting(ComponentName(pkg, "$pkg.$it"), enable, PackageManager.DONT_KILL_APP)
+        }
+        IconCatalog.aliasNames.filter { it != target.aliasName }.forEach {
+            pm.setComponentEnabledSetting(ComponentName(pkg, "$pkg.$it"), disable, PackageManager.DONT_KILL_APP)
         }
         c.prefs.setIconMode(mode)
+        if (mode == 1) c.prefs.setDisguise(true)
     }
 
     fun setLockDelay(seconds: Int) = c.prefs.setLockDelay(seconds)

@@ -18,6 +18,7 @@ data class DashState(
     val contacts: Int = 0,
     val notes: Int = 0,
     val bin: Int = 0,
+    val links: Int = 0,
     val bytes: Long = 0L,
     val recent: List<VaultItem> = emptyList()
 )
@@ -33,8 +34,8 @@ class DashboardViewModel(c: AppContainer) : ViewModel() {
             c.repo.noteCount(s),
             c.repo.binCount(s)
         ) { m, d2, ct, n, b -> DashState(m, d2, ct, n, b) }
-        combine(counts, c.repo.totalSize(s), c.repo.files(s, Category.MEDIA)) { st, bytes, media ->
-            st.copy(bytes = bytes, recent = media.sortedByDescending { it.addedAt }.take(12))
+        combine(counts, c.repo.totalSize(s), c.repo.files(s, Category.MEDIA), c.repo.linkCount(s)) { st, bytes, media, links ->
+            st.copy(bytes = bytes, recent = media.sortedByDescending { it.addedAt }.take(12), links = links)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashState())
 }

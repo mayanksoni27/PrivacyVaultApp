@@ -1,7 +1,14 @@
 package com.privacyvault.app.ui.media
 
 import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import android.net.Uri
+import java.io.File
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -129,6 +136,43 @@ fun FileBrowserScreen(vm: FilesViewModel, title: String, onBack: () -> Unit, onO
     MessageEffect(message, snackbar, if (canUndo) "Undo" else null, { vm.undo() }) { vm.clearMessage() }
     BackHandler(enabled = selecting) { vm.clearSelection() }
 
+    // ---- private camera: capture straight into the vault; the temp file is deleted right after import ----
+    var camFile by remember { mutableStateOf<File?>(null) }
+    var camUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingVideo by remember { mutableStateOf(false) }
+    var camMenu by remember { mutableStateOf(false) }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = camUri
+        val f = camFile
+        if (ok && u != null && f != null) vm.importCaptured(u, f) else f?.delete()
+    }
+    val takeVideo = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { ok ->
+        val u = camUri
+        val f = camFile
+        if (ok && u != null && f != null) vm.importCaptured(u, f) else f?.delete()
+    }
+    fun launchCapture(video: Boolean) {
+        val dir = File(ctx.cacheDir, "camera").apply { mkdirs() }
+        val file = File(dir, "cap_${System.currentTimeMillis()}" + if (video) ".mp4" else ".jpg")
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+        camFile = file
+        camUri = uri
+        ctx.armGuard()
+        if (video) takeVideo.launch(uri) else takePhoto.launch(uri)
+    }
+    val camPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchCapture(pendingVideo) else vm.say("Camera permission is needed to capture")
+    }
+    fun startCapture(video: Boolean) {
+        pendingVideo = video
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            launchCapture(video)
+        } else {
+            ctx.armGuard()
+            camPerm.launch(Manifest.permission.CAMERA)
+        }
+    }
+
     val listMode = if (vm.isMedia) 3 else 1
     val cols = if (vm.isMedia) {
         when (mode) { 0 -> 4; 1 -> 3; 2 -> 2; else -> 0 }
@@ -159,6 +203,13 @@ fun FileBrowserScreen(vm: FilesViewModel, title: String, onBack: () -> Unit, onO
                 )
             } else {
                 VaultTopBar(title, onBack, actions = {
+                    if (vm.isMedia) {
+                        IconButton(onClick = { camMenu = true }) { Icon(Icons.Filled.PhotoCamera, "Private camera") }
+                        DropdownMenu(expanded = camMenu, onDismissRequest = { camMenu = false }) {
+                            DropdownMenuItem(text = { Text("Take photo (saved only in vault)") }, onClick = { camMenu = false; startCapture(false) })
+                            DropdownMenuItem(text = { Text("Record video (saved only in vault)") }, onClick = { camMenu = false; startCapture(true) })
+                        }
+                    }
                     IconButton(onClick = { vm.cycleView() }) {
                         Icon(if (mode == listMode) Icons.Filled.ViewList else Icons.Filled.GridView, "Change view")
                     }

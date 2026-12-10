@@ -66,7 +66,26 @@ class SecurePrefs(context: Context) {
     fun setIconMode(m: Int) {
         prefs.edit().putInt(K_ICON, m).apply()
         _iconMode.value = m
-        setDisguise(m == 1)
+    }
+
+    /** 0 = low, 1 = medium, 2 = high */
+    private val _shakeSensitivity = MutableStateFlow(prefs.getInt("shake_sens", 1))
+    val shakeSensitivity: StateFlow<Int> = _shakeSensitivity.asStateFlow()
+    fun setShakeSensitivity(v: Int) {
+        prefs.edit().putInt("shake_sens", v).apply()
+        _shakeSensitivity.value = v
+    }
+
+    /** true = FLAG_SECURE on: blocks screenshots, screen recording and the recent-apps preview. */
+    private val _screenshotBlock = MutableStateFlow(prefs.getBoolean("screenshot_block", true))
+    val screenshotBlock: StateFlow<Boolean> = _screenshotBlock.asStateFlow()
+    fun setScreenshotBlock(v: Boolean) = putBool(_screenshotBlock, "screenshot_block", v)
+
+    private val _lastBackup = MutableStateFlow(prefs.getLong("last_backup", 0L))
+    val lastBackup: StateFlow<Long> = _lastBackup.asStateFlow()
+    fun setLastBackup(t: Long) {
+        prefs.edit().putLong("last_backup", t).apply()
+        _lastBackup.value = t
     }
 
     // ---- view modes (grid / list) ----

@@ -17,10 +17,15 @@ import com.privacyvault.app.ui.dashboard.DashboardScreen
 import com.privacyvault.app.ui.media.DocumentsScreen
 import com.privacyvault.app.ui.media.ImageViewerScreen
 import com.privacyvault.app.ui.media.MediaScreen
+import com.privacyvault.app.ui.media.PhotoEditorScreen
 import com.privacyvault.app.ui.media.VideoPlayerScreen
 import com.privacyvault.app.ui.notes.NoteEditorScreen
 import com.privacyvault.app.ui.notes.NotesScreen
+import com.privacyvault.app.ui.settings.BackupScreen
+import com.privacyvault.app.ui.settings.IconPickerScreen
 import com.privacyvault.app.ui.settings.IntruderLogsScreen
+import com.privacyvault.app.ui.settings.LinksScreen
+import com.privacyvault.app.ui.settings.UpdateScreen
 import com.privacyvault.app.ui.settings.SettingsScreen
 
 object Routes {
@@ -35,6 +40,11 @@ object Routes {
     const val INTRUDERS = "intruders"
     const val IMAGE = "image/{id}"
     const val VIDEO = "video/{id}"
+    const val EDIT = "edit/{id}"
+    const val ICONS = "icons"
+    const val LINKS = "links"
+    const val BACKUP = "backup"
+    const val UPDATE = "update"
 }
 
 @Composable
@@ -66,13 +76,32 @@ fun VaultNavHost() {
         ) { entry -> NoteEditorScreen(noteId = entry.arguments?.getLong("id") ?: 0L, onBack = back) }
         composable(Routes.BIN) { BinScreen(onBack = back) }
         composable(Routes.SETTINGS) {
-            SettingsScreen(onBack = back, onIntruders = { nav.navigate(Routes.INTRUDERS) })
+            SettingsScreen(
+                onBack = back,
+                onIntruders = { nav.navigate(Routes.INTRUDERS) },
+                onIcons = { nav.navigate(Routes.ICONS) },
+                onBackup = { nav.navigate(Routes.BACKUP) },
+                onUpdate = { nav.navigate(Routes.UPDATE) }
+            )
         }
         composable(Routes.INTRUDERS) { IntruderLogsScreen(onBack = back) }
         composable(
             Routes.IMAGE,
             arguments = listOf(navArgument("id") { type = NavType.StringType })
-        ) { entry -> ImageViewerScreen(id = entry.arguments?.getString("id").orEmpty(), onBack = back) }
+        ) { entry ->
+            ImageViewerScreen(
+                id = entry.arguments?.getString("id").orEmpty(), onBack = back,
+                onEdit = { nav.navigate("edit/$it") }
+            )
+        }
+        composable(
+            Routes.EDIT,
+            arguments = listOf(navArgument("id") { type = NavType.StringType })
+        ) { entry -> PhotoEditorScreen(id = entry.arguments?.getString("id").orEmpty(), onBack = back) }
+        composable(Routes.ICONS) { IconPickerScreen(onBack = back) }
+        composable(Routes.LINKS) { LinksScreen(onBack = back) }
+        composable(Routes.BACKUP) { BackupScreen(onBack = back) }
+        composable(Routes.UPDATE) { UpdateScreen(onBack = back) }
         composable(
             Routes.VIDEO,
             arguments = listOf(navArgument("id") { type = NavType.StringType })

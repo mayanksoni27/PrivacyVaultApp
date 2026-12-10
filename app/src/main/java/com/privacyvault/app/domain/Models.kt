@@ -53,3 +53,20 @@ object Category {
     const val MEDIA = 0
     const val DOCS = 1
 }
+
+data class LinkItem(
+    val id: Long,
+    val type: Int,
+    val title: String,
+    val value: String,
+    val note: String,
+    val createdAt: Long
+)
+
+object LinkType {
+    const val URL = 0
+    const val UPI = 1
+    const val PHONE = 2
+    const val EMAIL = 3
+    const val TEXT = 4
+}

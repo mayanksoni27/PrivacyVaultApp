@@ -21,7 +21,9 @@ import com.privacyvault.app.data.db.VaultDatabase
 import com.privacyvault.app.data.db.VaultFileEntity
 import com.privacyvault.app.domain.BinEntry
 import com.privacyvault.app.domain.BinKind
+import com.privacyvault.app.data.db.LinkEntity
 import com.privacyvault.app.domain.IntruderLog
+import com.privacyvault.app.domain.LinkItem
 import com.privacyvault.app.domain.Note
 import com.privacyvault.app.domain.PrivateContact
 import com.privacyvault.app.domain.VaultItem
@@ -46,6 +48,7 @@ class VaultRepository(
     private val noteDao = db.noteDao()
     private val contactDao = db.contactDao()
     private val intruderDao = db.intruderDao()
+    private val linkDao = db.linkDao()
     private val thumbCache = LruCache<String, Bitmap>(80)
 
     fun clearCaches() = thumbCache.evictAll()
@@ -368,6 +371,67 @@ class VaultRepository(
         crypto.intruderFile(id).delete()
         intruderDao.delete(id)
     }
+
+    // ------------------------------------------------------------------ links
+    fun links(space: Int): Flow<List<LinkItem>> =
+        linkDao.observe(space)
+            .map { l ->
+                l.map {
+                    LinkItem(
+                        it.id, it.type, crypto.decryptText(it.titleEnc), crypto.decryptText(it.valueEnc),
+                        crypto.decryptText(it.noteEnc), it.createdAt
+                    )
+                }
+            }
+            .flowOn(Dispatchers.Default)
+
+    fun linkCount(space: Int): Flow<Int> = linkDao.count(space)
+
+    suspend fun saveLink(id: Long, space: Int, type: Int, title: String, value: String, note: String) =
+        withContext(Dispatchers.IO) {
+            val t = crypto.encryptText(title)
+            val v = crypto.encryptText(value)
+            val n = crypto.encryptText(note)
+            if (id == 0L) {
+                linkDao.insert(LinkEntity(space = space, type = type, titleEnc = t, valueEnc = v, noteEnc = n, createdAt = System.currentTimeMillis()))
+            } else {
+                linkDao.update(id, type, t, v, n)
+            }
+            Unit
+        }
+
+    suspend fun deleteLink(id: Long) = withContext(Dispatchers.IO) { linkDao.delete(id) }
+
+    // ------------------------------------------------------------ photo editor
+    /** Stores an edited JPEG. replaceId = overwrite that vault photo, null = save as a new photo. Returns the item id. */
+    suspend fun saveEditedImage(jpeg: ByteArray, name: String, space: Int, replaceId: String?): String =
+        withContext(Dispatchers.IO) {
+            val id = replaceId ?: crypto.newId()
+            crypto.encryptBytes(jpeg, crypto.vaultFile(id))
+            var hasThumb = false
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opts)
+            opts.inSampleSize = sampleSize(opts.outWidth, opts.outHeight, 512)
+            opts.inJustDecodeBounds = false
+            val bmp = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opts)
+            if (bmp != null) {
+                crypto.encryptBytes(scaleDown(bmp, 320).toJpeg(85), crypto.thumbFile(id))
+                hasThumb = true
+            }
+            thumbCache.remove(id)
+            if (replaceId != null) {
+                fileDao.updateContent(id, jpeg.size.toLong(), "image/jpeg", hasThumb)
+            } else {
+                fileDao.insert(
+                    VaultFileEntity(
+                        id = id, space = space, category = 0, nameEnc = crypto.encryptText(name),
+                        mime = "image/jpeg", size = jpeg.size.toLong(), isVideo = false, hasThumb = hasThumb,
+                        addedAt = System.currentTimeMillis()
+                    )
+                )
+            }
+            id
+        }
 
     // ----------------------------------------------------------------- helpers
     private fun sizeLabel(b: Long): String = when {

@@ -16,7 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -93,7 +93,7 @@ fun NoteEditorScreen(noteId: Long, onBack: () -> Unit) {
         topBar = {
             VaultTopBar("", onBack = { saveAndExit() }, actions = {
                 IconButton(onClick = { pinned = !pinned }) {
-                    Icon(Icons.Filled.PushPin, if (pinned) "Unpin" else "Pin", tint = if (pinned) MaterialTheme.colorScheme.primary else fg)
+                    Icon(Icons.Filled.Bookmark, if (pinned) "Unpin" else "Pin", tint = if (pinned) MaterialTheme.colorScheme.primary else fg)
                 }
                 IconButton(onClick = { toggleChecklist() }) { Icon(Icons.Filled.CheckBox, "Checklist") }
                 if (noteId != 0L) {

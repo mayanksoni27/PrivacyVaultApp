@@ -6,17 +6,27 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.SystemClock
+import com.privacyvault.app.logic.ShakeLogic
+import com.privacyvault.app.logic.ShakeSensitivity
 import kotlin.math.sqrt
 
+/** Thin Android wrapper around [ShakeLogic] (which is unit-tested). Samples at ~50 Hz. */
 class ShakeDetector(context: Context, private val onShake: () -> Unit) : SensorEventListener {
     private val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accel: Sensor? = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-    private var lastSpike = 0L
-    private var windowStart = 0L
-    private var spikes = 0
+    private val logic = ShakeLogic()
+
+    val isAvailable: Boolean get() = accel != null
+
+    var sensitivity: ShakeSensitivity
+        get() = logic.sensitivity
+        set(value) {
+            logic.sensitivity = value
+        }
 
     fun start() {
-        accel?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
+        logic.reset()
+        accel?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
     }
 
     fun stop() {
@@ -28,20 +38,7 @@ class ShakeDetector(context: Context, private val onShake: () -> Unit) : SensorE
         val gy = e.values[1] / SensorManager.GRAVITY_EARTH
         val gz = e.values[2] / SensorManager.GRAVITY_EARTH
         val g = sqrt(gx * gx + gy * gy + gz * gz)
-        if (g > 2.6f) {
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastSpike < 150) return
-            if (now - windowStart > 1_000) {
-                windowStart = now
-                spikes = 0
-            }
-            lastSpike = now
-            spikes++
-            if (spikes >= 3) {
-                spikes = 0
-                onShake()
-            }
-        }
+        if (logic.onSample(g, SystemClock.elapsedRealtime())) onShake()
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}

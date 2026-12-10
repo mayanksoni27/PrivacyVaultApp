@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
@@ -58,7 +60,10 @@ import com.privacyvault.app.ui.util.vaultApp
 fun DashboardScreen(onNavigate: (String) -> Unit) {
     val vm = appViewModel<DashboardViewModel>()
     val s by vm.state.collectAsStateWithLifecycle()
-    val session = LocalContext.current.vaultApp().container.session
+    val container = LocalContext.current.vaultApp().container
+    val session = container.session
+    val isDecoy by session.decoy.collectAsStateWithLifecycle()
+    val lastBackup by container.prefs.lastBackup.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
 
     Scaffold(
@@ -96,6 +101,26 @@ fun DashboardScreen(onNavigate: (String) -> Unit) {
                                 "$total protected item${if (total == 1) "" else "s"} · ${formatSize(s.bytes)} encrypted",
                                 style = MaterialTheme.typography.bodyMedium, color = scheme.onPrimaryContainer
                             )
+                        }
+                    }
+                }
+            }
+
+            // backup reminder
+            if (!isDecoy && lastBackup == 0L && (s.media + s.docs + s.contacts + s.notes) > 0) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Card(
+                        onClick = { onNavigate(Routes.BACKUP) },
+                        colors = CardDefaults.cardColors(containerColor = scheme.tertiaryContainer),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.CloudUpload, null, tint = scheme.onTertiaryContainer)
+                            Spacer(Modifier.size(12.dp))
+                            Column {
+                                Text("Back up your vault", style = MaterialTheme.typography.titleSmall, color = scheme.onTertiaryContainer)
+                                Text("If you lose or reset this phone, your files are gone. Make an encrypted backup (Google Drive works).", style = MaterialTheme.typography.bodySmall, color = scheme.onTertiaryContainer)
+                            }
                         }
                     }
                 }
@@ -148,6 +173,25 @@ fun DashboardScreen(onNavigate: (String) -> Unit) {
                             Text(
                                 if (s.bin == 0) "Empty · items are deleted after 30 days" else "${s.bin} item(s) · auto-deleted after 30 days",
                                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Card(
+                    onClick = { onNavigate(Routes.LINKS) },
+                    colors = CardDefaults.cardColors(containerColor = scheme.secondaryContainer),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Link, null, Modifier.size(28.dp), tint = scheme.onSecondaryContainer)
+                        Spacer(Modifier.size(16.dp))
+                        Column {
+                            Text("Links & Notes", style = MaterialTheme.typography.titleMedium, color = scheme.onSecondaryContainer)
+                            Text(
+                                if (s.links == 0) "Save your links, UPI IDs, developer info" else "${s.links} saved entr${if (s.links == 1) "y" else "ies"}",
+                                style = MaterialTheme.typography.bodySmall, color = scheme.onSecondaryContainer
                             )
                         }
                     }

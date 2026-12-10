@@ -22,6 +22,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
@@ -74,7 +75,7 @@ import kotlin.math.min
 
 /** Swipe between photos, pinch/double-tap zoom, rotate, slideshow, favorite, info, export, delete. Decrypted in memory only. */
 @Composable
-fun ImageViewerScreen(id: String, onBack: () -> Unit) {
+fun ImageViewerScreen(id: String, onBack: () -> Unit, onEdit: (String) -> Unit = {}) {
     val container = LocalContext.current.vaultApp().container
     val loaded by produceState<List<VaultItem>?>(null) {
         value = container.repo.files(container.session.space(), Category.MEDIA).first()
@@ -86,13 +87,13 @@ fun ImageViewerScreen(id: String, onBack: () -> Unit) {
             CircularProgressIndicator()
         }
     } else {
-        ViewerContent(list, id, onBack)
+        ViewerContent(list, id, onBack, onEdit)
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ViewerContent(initial: List<VaultItem>, startId: String, onBack: () -> Unit) {
+private fun ViewerContent(initial: List<VaultItem>, startId: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
     val ctx = LocalContext.current
     val container = ctx.vaultApp().container
     val repo = container.repo
@@ -166,6 +167,13 @@ private fun ViewerContent(initial: List<VaultItem>, startId: String, onBack: () 
                 }
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More", tint = Color.White) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Edit photo") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                        onClick = {
+                            menu = false
+                            current?.let { onEdit(it.id) }
+                        }
+                    )
                     DropdownMenuItem(
                         text = { Text("Info") }, leadingIcon = { Icon(Icons.Filled.Info, null) },
                         onClick = { menu = false; showInfo = true }

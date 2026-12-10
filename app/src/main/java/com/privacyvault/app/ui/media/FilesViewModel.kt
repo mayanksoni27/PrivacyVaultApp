@@ -1,6 +1,7 @@
 package com.privacyvault.app.ui.media
 
 import android.net.Uri
+import java.io.File
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.privacyvault.app.di.AppContainer
@@ -16,7 +17,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class SortMode(val label: String) {
-    DATE("Date added"), NAME("Name"), SIZE("Size"), TYPE("File type")
+    DATE_NEW("Date · newest first"),
+    DATE_OLD("Date · oldest first"),
+    NAME_AZ("Name · A to Z"),
+    NAME_ZA("Name · Z to A"),
+    SIZE_BIG("Size · largest first"),
+    SIZE_SMALL("Size · smallest first"),
+    TYPE("File type")
 }
 
 enum class FileFilter(val label: String) {
@@ -55,7 +62,7 @@ open class FilesViewModel(private val c: AppContainer, private val category: Int
         )
 
     val query = MutableStateFlow("")
-    val sort = MutableStateFlow(SortMode.DATE)
+    val sort = MutableStateFlow(SortMode.DATE_NEW)
     val filter = MutableStateFlow(FileFilter.ALL)
     val selected = MutableStateFlow<Set<String>>(emptySet())
     val busy = MutableStateFlow(false)
@@ -75,9 +82,12 @@ open class FilesViewModel(private val c: AppContainer, private val category: Int
         .combine(filter) { list, f -> list.filter { f.matches(it) } }
         .combine(sort) { list, s ->
             when (s) {
-                SortMode.DATE -> list.sortedByDescending { it.addedAt }
-                SortMode.NAME -> list.sortedBy { it.name.lowercase() }
-                SortMode.SIZE -> list.sortedByDescending { it.size }
+                SortMode.DATE_NEW -> list.sortedByDescending { it.addedAt }
+                SortMode.DATE_OLD -> list.sortedBy { it.addedAt }
+                SortMode.NAME_AZ -> list.sortedBy { it.name.lowercase() }
+                SortMode.NAME_ZA -> list.sortedByDescending { it.name.lowercase() }
+                SortMode.SIZE_BIG -> list.sortedByDescending { it.size }
+                SortMode.SIZE_SMALL -> list.sortedBy { it.size }
                 SortMode.TYPE -> list.sortedBy { it.name.substringAfterLast('.', "").lowercase() }
             }
         }
@@ -115,6 +125,19 @@ open class FilesViewModel(private val c: AppContainer, private val category: Int
             pendingOriginals.value = ok
         }
     }
+
+    /** Photo/video taken with the private camera: import it, then delete the temporary file. */
+    fun importCaptured(uri: Uri, file: File) {
+        busy.value = true
+        c.appScope.launch {
+            val ok = c.repo.importUri(uri, c.session.space(), category)
+            file.delete()
+            busy.value = false
+            toast(if (ok) "Saved straight into the vault ✓" else "Could not save the capture")
+        }
+    }
+
+    fun say(msg: String) = toast(msg)
 
     fun finishPending(msg: String) {
         pendingOriginals.value = emptyList()
